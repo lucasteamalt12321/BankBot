@@ -32,6 +32,7 @@ OAUTH_SCOPE = "profile"
 CODE_TTL_SECONDS = 300
 TOKEN_TTL_SECONDS = 30 * 86400
 DEFAULT_REDIRECT_URIS = (
+    "https://gal.ravva.su/auth/lthub/callback",
     "https://gal-inky.vercel.app/auth/lthub/callback",
     "http://127.0.0.1:8000/auth/lthub/callback",
     "http://localhost:8000/auth/lthub/callback",

@@ -110,7 +110,8 @@
 - GAL OAuth client (веб-портал LTHub, `core/gal_oauth.py`):
   - `GAL_OAUTH_ENABLED` — включить регистрацию/вход через GAL (по умолчанию `true`)
   - `GAL_OAUTH_CLIENT_ID` — OAuth client id в GAL (по умолчанию `lthub`)
-  - `GAL_OAUTH_AUTHORIZE_URL` / `GAL_OAUTH_TOKEN_URL` / `GAL_OAUTH_USERINFO_URL` — endpoints GAL
+  - `GAL_OAUTH_BASE_URL` — база GAL (по умолчанию `https://gal.ravva.su`)
+  - `GAL_OAUTH_AUTHORIZE_URL` / `GAL_OAUTH_TOKEN_URL` / `GAL_OAUTH_USERINFO_URL` — endpoints GAL (при пустых берутся от `GAL_OAUTH_BASE_URL`)
   - `GAL_OAUTH_REDIRECT_URI` — callback; пусто — `request.url_root` + `/api/auth/gal/callback`
 
 ### Структура проекта

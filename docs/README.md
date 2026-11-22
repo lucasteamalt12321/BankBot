@@ -214,7 +214,7 @@ LTHub/
 - Кнопки «Зарегистрироваться через GAL» на `/register` и «Войти через GAL» на `/login`; параметр `redirect` сохраняется через OAuth. Кнопка регистрации добавляет `intent=register`: если пользователь не залогинен в LTHub, `/oauth/authorize` ведёт его на `/register?redirect=<authorize URL>`, а не на `/login`; после регистрации LTHub возвращает на authorize и выдаёт код. `next` в GAL передаётся через OAuth и восстанавливается после callback (только same-origin путь).
 - `web_users`: `gal_subject` (уникальный, привязка identity) и `gal_username` (последний логин GAL). OAuth-only аккаунт получает случайный неиспользуемый хеш пароля; email не импортируется.
 
-**Env:** `GAL_OAUTH_ENABLED` (`true`), `GAL_OAUTH_CLIENT_ID` (`lthub`), `GAL_OAUTH_AUTHORIZE_URL`, `GAL_OAUTH_TOKEN_URL`, `GAL_OAUTH_USERINFO_URL`, `GAL_OAUTH_REDIRECT_URI` (пусто — `request.url_root` + `/api/auth/gal/callback`).
+**Env:** `GAL_OAUTH_ENABLED` (`true`), `GAL_OAUTH_CLIENT_ID` (`lthub`), `GAL_OAUTH_BASE_URL` (по умолчанию `https://gal.ravva.su`), `GAL_OAUTH_AUTHORIZE_URL`, `GAL_OAUTH_TOKEN_URL`, `GAL_OAUTH_USERINFO_URL`, `GAL_OAUTH_REDIRECT_URI` (пусто — `request.url_root` + `/api/auth/gal/callback`).
 
 **Тесты:** `tests/unit/test_gal_oauth_client.py`.
 

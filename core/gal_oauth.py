@@ -54,20 +54,21 @@ def _flag(name: str, default: str = "true") -> bool:
 
 
 def _config() -> dict:
+    base_url = (os.getenv("GAL_OAUTH_BASE_URL") or "https://gal.ravva.su").strip().rstrip("/")
     return {
         "enabled": _flag("GAL_OAUTH_ENABLED"),
         "client_id": (os.getenv("GAL_OAUTH_CLIENT_ID") or "lthub").strip() or "lthub",
         "authorize_url": (
             os.getenv("GAL_OAUTH_AUTHORIZE_URL")
-            or "https://gal-inky.vercel.app/oauth/authorize"
+            or f"{base_url}/oauth/authorize"
         ).strip(),
         "token_url": (
             os.getenv("GAL_OAUTH_TOKEN_URL")
-            or "https://gal-inky.vercel.app/oauth/token"
+            or f"{base_url}/oauth/token"
         ).strip(),
         "userinfo_url": (
             os.getenv("GAL_OAUTH_USERINFO_URL")
-            or "https://gal-inky.vercel.app/oauth/userinfo"
+            or f"{base_url}/oauth/userinfo"
         ).strip(),
     }
 
