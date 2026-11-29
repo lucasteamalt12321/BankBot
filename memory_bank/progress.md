@@ -1,6 +1,6 @@
 # Progress
 
-**Текущая фаза:** 2026-11-29 — интеграция топ-50 LTHub с `@GD_SearchBot` (B26 / GDSEARCH): публичный `GET /api/integrations/gd-search/top`, JSON `items` + готовый `text` + Telegram-safe `messages`, кеш 5 минут, rate-limit 60/мин, ошибки 429/503. Наша сторона и контракт реализованы; целевые тесты — **5 passed**, полный GD-набор — **114 passed / 1 skipped**, Ruff/compileall чисто. Код закоммичен `971437f`. **Деплой заблокирован:** push без GitHub-учётных данных, Vercel API отдаёт `403 Security Checkpoint`, VPN-ноды туннеля возвращают 502. Production и смоук не выполнены. Сторона друга (inline-кнопка + отправка сообщений) остаётся открытой.
+**Текущая фаза:** 2026-11-29 — интеграция топ-50 LTHub с `@GD_SearchBot` (B26 / GDSEARCH): публичный `GET /api/integrations/gd-search/top`, JSON `items` + готовый `text` + Telegram-safe `messages`, кеш 5 минут, rate-limit 60/мин, ошибки 429/503. Наша сторона и контракт реализованы; целевые тесты — **5 passed**, полный GD-набор — **114 passed / 1 skipped**, Ruff/compileall чисто. Коммиты `971437f`+`a2d72b7` **запушены и задеплоены**; Vercel deployment успешен, production API → **200 JSON**, `count=16` (все доступные уровни), `messages=1`, заголовки корректны. Сторона друга (inline-кнопка + отправка сообщений) остаётся открытой; кнопка на скриншоте уже есть, после деплоя нужно повторить запрос.
 
 **Текущая фаза:** 2026-11-18 — единые подсказки «добавьте свой ключ» при ошибках ИИ (B24 / AIKEY-05): новый `core/ai_errors.py` (текст ошибки + ссылка на `/account#ai-key`), подключение во всех веб-модулях, D&D и Telegram-боте, общий JS-хелпер `LTHubAI` на всех страницах (`inject_theme`), переход по `/account#ai-key` с фокусом в поле ключа. Попутно: D&D теперь уважает личный ключ (`_call_ai_with_user_key`) — иначе подсказка была бы обещанием на пустом месте. `tests/unit` — **1662 passed / 11 skipped / 0 failed**; ruff чист.
 
@@ -34,7 +34,7 @@
 
 **Память.** `projectbrief.md` — новый B26 весом `0.5`, ребаланс B21 `2→1.5`, сумма 100, канонический прогресс **77.5 %** без изменений. B26 остаётся `in_progress`: GDSEARCH-01/02 завершены, GDSEARCH-BOT (реализация на стороне `@GD_SearchBot`) открыт.
 
-**Публикация (2026-11-29, блокер).** Коммит `971437f` создан. `git push origin main` не прошёл: `could not read Username for 'https://github.com'`; SSH-ключа и токенов GitHub нет. По просьбе пользователя установлены портативные Node.js `24.22.1` и Vercel CLI `68.0.0` в `/tmp/lthub-vercel-cli-retry` (checksum Node проверен). `vercel login` и прямой `GET https://api.vercel.com/v2/user` получают `403 Vercel Security Checkpoint` с HTML вместо JSON. Проектный sing-box `1.14.6` установлен, конфиг собран из доступных подписок, но обе ноды (`n0`, `n1`) вернули `unexpected HTTP response status: 502`; прокси остановлен. Production-деплой не выполнен. После пользовательского `git push origin main` Vercel Git-интеграция должна задеплоить автоматически.
+**Публикация (2026-11-29, выполнено).** GitHub CLI `2.106.0` установлен локально с проверкой SHA-256; device-авторизация завершена как `lucasteamalt12321`. `git push origin main` → `19ad494..a2d72b7`. Vercel Git-интеграция: production deployment `4GrGqQ4MrKiAhAVAVnEyroHivwbX` ● **success** (`Deployment has completed`). Прод-смоук `GET https://lthub.vercel.app/api/integrations/gd-search/top` после холодного старта → **200 JSON**: `ok=true`, `count=16` (все доступные уровни, лимит 50), `messages=1` длиной 958, `leaderboard_url=https://lthub.vercel.app/gd`, первый уровень `Supersonic` id=4, `X-Integration-Name: GD-Search`, `X-Vercel-Cache: HIT`. Vercel нормализовал `Cache-Control` с `public, max-age=60, s-maxage=300` до `public, max-age=60`; это отмечено в `docs/API.md`. До деплоя endpoint был 404, поэтому кнопка друга показывала общий «Топ временно недоступен».
 
 ## Changelog 2026-11-18 (вход через Google — B25 / GOOG)
 
@@ -244,7 +244,7 @@
 
 ## last_checked_commit
 
-**`971437f`** — `feat(gd): добавить API топа для GD Search Bot` — локальный HEAD на 2026-11-29. Целевые тесты — **5 passed**, полный GD-набор — **114 passed / 1 skipped**, Ruff `0.15.15`, `compileall` и `git diff --check` — чисто. **Не запушен и не задеплоен:** GitHub-учётные данные отсутствуют; Vercel CLI установлен, но `api.vercel.com` отвечает `403 Security Checkpoint`, доступные VPN-ноды проекта возвращают 502. Следующий шаг — пользовательский `git push origin main` для автоматического Vercel-деплоя.
+**`a2d72b7`** — `chore(memory): зафиксировать коммит GD Search и блокер деплоя` — HEAD `origin/main` на 2026-11-29. Вместе с `971437f` **запушен и задеплоен**: Vercel production deployment `4GrGqQ4MrKiAhAVAVnEyroHivwbX` успешен. Прод `GET /api/integrations/gd-search/top` → **200 JSON**, `count=16`, `messages=1`, `X-Integration-Name: GD-Search`; Vercel отдаёт `Cache-Control: public, max-age=60` (s-maxage нормализован). Целевые тесты — **5 passed**, полный GD-набор — **114 passed / 1 skipped**, Ruff `0.15.15`, `compileall` и `git diff --check` — чисто. Следующий шаг — повторить кнопку «Топ LucasTeam» у друга и передать финальную инструкцию.
 
 **`19ad494`** — `fix(gal-oauth): default to gal.ravva.su and allow new callback` — предыдущий HEAD.
 

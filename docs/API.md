@@ -192,7 +192,8 @@ GET /api/integrations/gd-search/top
 - `429` — `{"ok": false, "error": "rate_limited", ...}`, лимит 60 запросов в минуту на IP;
 - `503` — `{"ok": false, "error": "unavailable", ...}`, топ временно недоступен.
 
-Кеш ответа — 5 минут. HTTP-заголовки: `Cache-Control: public, max-age=60, s-maxage=300`,
+Кеш ответа — 5 минут. HTTP-заголовки: `Cache-Control: public, max-age=60, s-maxage=300`
+(Vercel в production может нормализовать значение до `public, max-age=60`),
 `X-Integration-Name: GD-Search`.
 
 ---
