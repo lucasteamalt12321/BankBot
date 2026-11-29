@@ -1,5 +1,7 @@
 # Progress
 
+**Текущая фаза:** 2026-11-29 — интеграция топ-50 LTHub с `@GD_SearchBot` (B26 / GDSEARCH): публичный `GET /api/integrations/gd-search/top`, JSON `items` + готовый `text` + Telegram-safe `messages`, кеш 5 минут, rate-limit 60/мин, ошибки 429/503. Наша сторона и контракт реализованы; целевые тесты — **5 passed**, полный GD-набор — **114 passed / 1 skipped**, Ruff/compileall чисто. Сторона друга (inline-кнопка + отправка сообщений) остаётся открытой.
+
 **Текущая фаза:** 2026-11-18 — единые подсказки «добавьте свой ключ» при ошибках ИИ (B24 / AIKEY-05): новый `core/ai_errors.py` (текст ошибки + ссылка на `/account#ai-key`), подключение во всех веб-модулях, D&D и Telegram-боте, общий JS-хелпер `LTHubAI` на всех страницах (`inject_theme`), переход по `/account#ai-key` с фокусом в поле ключа. Попутно: D&D теперь уважает личный ключ (`_call_ai_with_user_key`) — иначе подсказка была бы обещанием на пустом месте. `tests/unit` — **1662 passed / 11 skipped / 0 failed**; ruff чист.
 
 **Текущая фаза:** 2026-11-18 — вход через Google в LTHub (B25 / GOOG): `core/google_oauth.py` (code + PKCE, userinfo без JWT-зависимостей), колонки `google_subject/google_email` + миграция 012, кнопки на `/login` и `/register` (видны только при настроенных env). `tests/unit` — **1651 passed / 11 skipped / 0 failed**; ruff чист; браузерный смоук полного цикла с мок-Google прошёл. **Закоммичено `35d93f9`, запушено, задеплоено** (прод-смоук 200/404 — кнопка скрыта до появления env). Открыт GOOG-TEST: нужны OAuth-креды Google (Cloud Console → Vercel env) и миграция 012 в Supabase.
@@ -19,6 +21,18 @@
 **Текущая фаза:** Phase 6 OGE Center — подготовка к ОГЭ по 5 предметам. Школьный проект (SCH-01…SCH-05) закрыт 2026-10-18: база, README/docs и `school_project/` готовы; канонический прогресс **77.5 / 100**. Туннель: `up`/`runner` больше не верят «порт отвечает» — проверяют живость своего sing-box (`57b0d9d`).
 
 **Deep bug-hunt session 2026-10-28:** «посмотри все разделы бота», «еще похимичь», «з задеплой» → deep bug-hunt по всем поддиректориям (бот, api, relay, ai, chess, gd, handlers, admin, tests, utils, core, scripts, audio_service, bridge_bot) через параллельные субагенты; фиксы олеговируса (`/cure`, `/spread`, `/infect` по reply, автозаражение по упоминанию, команды работают заражённым); deep bug-hunt по боту/сайту/туннелю — субагенты в работе.
+
+## Changelog 2026-11-29 (интеграция топ-50 с @GD_SearchBot — B26 / GDSEARCH)
+
+**Задача пользователя:** «давай сначала сделаем всё на нашей стороне. потом скажем ему, что ему надо сделать». В `@GD_SearchBot` нужна inline-кнопка «Топ LucasTeam» и текстовый вывод 50 уровней.
+
+**Реализация.** В `api/index.py` добавлен публичный read-only `GET /api/integrations/gd-search/top`: фиксированный топ-50 через существующий `get_gd_leaderboard(50)`, нормализация сложности/пробелов, дедупликация completers без учёта регистра. Для интеграционного endpoint включён `raise_on_error=True`, чтобы настоящий сбой БД не маскировался пустым топом и проходил через 503. Ответ содержит `items` (rank/id/name/difficulty/completions/completers/url), готовый `text` и `messages`, разбитый по лимиту Telegram 4096 символов. In-memory TTL-кеш 5 минут под `threading.Lock`; DB-backed rate-limit 60 запросов/мин на IP; 429 с `Retry-After`, 503 при ошибке; `Cache-Control` и `X-Integration-Name`.
+
+**Контракт.** `docs/API.md` — URL, полный JSON, ошибки, кеш и заголовки; `docs/README.md` — архитектурная сводка. Бот должен отправлять именно `messages` обычным текстом, а не `text` целиком.
+
+**Проверки.** Новые unit-тесты в `tests/unit/test_web_portal_e2e.py` покрывают контракт, вызов leaderboard с limit=50, кеш, пустой топ, 429/503, поля items и разбиение длинных сообщений. Целевые — **5 passed**; полный GD-набор — **114 passed / 1 skipped** (1.73 с); Ruff `0.15.15` — чисто; `compileall` и `git diff --check` — успешно. Временные тестовые зависимости (`sqlalchemy`, `flask`, `ruff`, `python-telegram-bot`, `pytest-asyncio`, `structlog`, `aiogram`) установлены в `/tmp/lthub-test-deps`, файлы зависимостей проекта не менялись.
+
+**Память.** `projectbrief.md` — новый B26 весом `0.5`, ребаланс B21 `2→1.5`, сумма 100, канонический прогресс **77.5 %** без изменений. B26 остаётся `in_progress`: GDSEARCH-01/02 завершены, GDSEARCH-BOT (реализация на стороне `@GD_SearchBot`) открыт.
 
 ## Changelog 2026-11-18 (вход через Google — B25 / GOOG)
 
@@ -227,6 +241,8 @@
 **Публикация (2026-11-13).** Коммит `76ae68e` («feat(universe): подмена сообщений заражённых и автоответ на вопрос о вирусе») запушен в `origin/main` → авто-деплой Vercel (Git-интеграция) `dpl_Gx66eRMFfXTkGXJqzZePvWhyAqvB` / `lthub-biuiwl0zy-…vercel.app` — **READY**, production, алиасы `lthub.vercel.app`, `lthub-git-main-…`. SHA деплоя подтверждён через Vercel API (`meta.githubCommitSha = 76ae68e…`, ref `main`). Смоук: `/health` → 200 `{"platform":"vercel","status":"healthy"}`, `/` → 200 (67 КБ) на деплой-URL и на git-алиасе; apex `lthub.vercel.app` с этой машины не отвечает — известная гео-блокировка (из-за неё сделан `scripts/lthub_tunnel`). Таблица `virus_chat_activity` создаётся на холодном старте (`_ensure_universe_tables`); дополнительно добавлена миграция `database/migrations/010_virus_chat_activity.sql` — на случай, если у runtime-роли Supabase нет прав на DDL (тогда применить её вручную через Supabase SQL Editor). Прод-URL Supabase недоступен локально (значения секретов в Vercel замаскированы), поэтому наличие таблицы проверено по работающему DDL-пути, а не запросом к БД.
 
 ## last_checked_commit
+
+**`19ad494`** — `fix(gal-oauth): default to gal.ravva.su and allow new callback` — фактический локальный HEAD на 2026-11-29. В рабочем дереве незакоммиченная интеграция B26 / GDSEARCH: `api/index.py`, `tests/unit/test_web_portal_e2e.py`, `docs/API.md`, `docs/README.md` и Memory Bank. Целевые тесты — **5 passed**, полный GD-набор — **114 passed / 1 skipped**, Ruff `0.15.15`, `compileall` и `git diff --check` — чисто. Коммит/пуш/деплой не выполнялись.
 
 **`1c3c5e5`** — feat(ai): единые подсказки «добавьте свой ключ» при ошибках ИИ во всех модулях. **Запушен в `origin/main`** (`4a13c87..1c3c5e5`) → авто-деплой Vercel production `dpl_GPqyVpSbQzjDgFjSv2tf7taR1roz` (`lthub-60aqbt04z-…vercel.app`) ● **READY**, ref `main`, SHA подтверждён через Vercel API (`meta.githubCommitSha = 1c3c5e5…`), alias `lthub-git-main-…`. Прод-смоук страниц с этой машины **не прошёл**: HTTP-соединения к Vercel таймаутятся/обрываются (та же гео-блокировка домена, что и раньше — apex `lthub.vercel.app` не отвечает). Поэтому корректность проверена локально: Flask test client — `/`, `/account`, `/repo_history`, `/md2pdf` → **200**, на всех страницах присутствует `<script id="app-ai-key-hint">` и вызовы `LTHubAI.*`. `tests/unit` — **1662 passed / 11 skipped / 0 failed**; ruff чист. Перед `1c3c5e5`: `35d93f9` — feat: вход и регистрация через Google (B25 / GOOG).
 

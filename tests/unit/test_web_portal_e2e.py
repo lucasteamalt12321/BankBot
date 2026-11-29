@@ -588,6 +588,120 @@ def test_gd_normalized_difficulty(mock_engine):
         assert index_api.get_gd_difficulty_name("Some Live Level") == "Unknown"
 
 
+def test_gd_search_top_contract_and_cache(monkeypatch):
+    from api import index as index_api
+
+    calls = []
+    levels = [
+        {
+            "id": i + 1,
+            "name": f"Level {i + 1}",
+            "position": i + 1,
+            "difficulty": "Extreme Demon",
+            "difficulty_key": "extreme_demon",
+            "completions": i % 3,
+            "completers": "{Alice, Bob}" if i == 0 else "{}",
+        }
+        for i in range(50)
+    ]
+
+    def fake_leaderboard(limit, **kwargs):
+        calls.append((limit, kwargs))
+        return levels
+
+    monkeypatch.setattr(index_api, "_GD_SEARCH_TOP_CACHE", None)
+    monkeypatch.setattr(index_api, "get_gd_leaderboard", fake_leaderboard)
+    monkeypatch.setattr(index_api, "_check_db_rate", lambda *a, **k: False)
+    monkeypatch.setenv("SITE_URL", "https://lthub.example")
+    client = app.test_client()
+
+    first = client.get("/api/integrations/gd-search/top")
+    second = client.get("/api/integrations/gd-search/top")
+    assert first.status_code == second.status_code == 200
+    assert calls == [(50, {"raise_on_error": True})]
+    data = first.get_json()
+    assert data["ok"] is True
+    assert data["source"] == "LTHub"
+    assert data["limit"] == 50 and data["count"] == 50
+    assert data["cache_ttl_seconds"] == 300
+    assert data["leaderboard_url"] == "https://lthub.example/gd"
+    assert data["items"][0] == {
+        "rank": 1,
+        "id": 1,
+        "name": "Level 1",
+        "difficulty": "Extreme Demon",
+        "difficulty_key": "extreme_demon",
+        "completions": 0,
+        "completers": ["Alice", "Bob"],
+        "url": "https://lthub.example/gd/level/1",
+    }
+    assert data["items"][-1]["rank"] == 50
+    assert "1. Level 1 — Extreme Demon — ✅ 0 — 👤 Alice, Bob" in data["text"]
+    assert data["messages"] == [data["text"]]
+    assert second.get_json()["generated_at"] == data["generated_at"]
+    assert first.headers["Cache-Control"] == "public, max-age=60, s-maxage=300"
+    assert first.headers["X-Integration-Name"] == "GD-Search"
+
+
+def test_gd_search_top_empty(monkeypatch):
+    from api import index as index_api
+
+    monkeypatch.setattr(index_api, "_GD_SEARCH_TOP_CACHE", None)
+    monkeypatch.setattr(index_api, "get_gd_leaderboard", lambda limit, **kwargs: [])
+    monkeypatch.setattr(index_api, "_check_db_rate", lambda *a, **k: False)
+    data = app.test_client().get("/api/integrations/gd-search/top").get_json()
+    assert data["ok"] is True
+    assert data["count"] == 0 and data["items"] == []
+    assert "Топ пока пуст." in data["text"]
+    assert data["messages"] == [data["text"]]
+
+
+def test_gd_search_top_rate_limited(monkeypatch):
+    from api import index as index_api
+
+    monkeypatch.setattr(index_api, "_check_db_rate", lambda *a, **k: True)
+    monkeypatch.setattr(
+        index_api,
+        "get_gd_leaderboard",
+        lambda limit: (_ for _ in ()).throw(AssertionError("must not query")),
+    )
+    response = app.test_client().get("/api/integrations/gd-search/top")
+    assert response.status_code == 429
+    assert response.headers["Retry-After"] == "60"
+    assert response.get_json()["error"] == "rate_limited"
+
+
+def test_gd_search_top_unavailable(monkeypatch):
+    from api import index as index_api
+
+    monkeypatch.setattr(index_api, "_GD_SEARCH_TOP_CACHE", None)
+    monkeypatch.setattr(index_api, "_check_db_rate", lambda *a, **k: False)
+    monkeypatch.setattr(
+        index_api,
+        "get_gd_leaderboard",
+        lambda limit, **kwargs: (_ for _ in ()).throw(RuntimeError("db down")),
+    )
+    monkeypatch.setattr(index_api, "log_error", lambda *a, **k: None)
+    response = app.test_client().get("/api/integrations/gd-search/top")
+    assert response.status_code == 503
+    assert response.get_json()["error"] == "unavailable"
+
+
+def test_gd_search_split_message_respects_telegram_limit():
+    from api import index as index_api
+
+    long_line = "x" * 9000
+    chunks = index_api._gd_search_split_message(long_line)
+    assert [len(chunk) for chunk in chunks] == [4096, 4096, 808]
+    assert "".join(chunks) == long_line
+
+    text_value = "a" * 3000 + "\n" + "b" * 3000
+    chunks = index_api._gd_search_split_message(text_value)
+    assert len(chunks) == 2
+    assert all(len(chunk) <= 4096 for chunk in chunks)
+    assert "\n".join(chunks) == text_value
+
+
 @patch("api.index.get_db_engine")
 def test_gd_players_page_and_api(mock_engine):
     """Top players API/page + player card resolve local points, demons and completions."""

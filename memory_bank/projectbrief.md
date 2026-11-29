@@ -53,22 +53,25 @@ Local/dev polling fallback: `bot/main.py` → `TelegramBot.run()`.
 | B18 | Profiles & Friends (FND-01…FND-03) | completed | 3 |
 | B19 | Freemium-гейтинг 67/33 (FRE-01…FRE-09) | completed | 3 |
 | B20 | BUGHUNT Phase 11 — баг-хант + закрытие долгов (BUG-01…BUG-12) | completed | 3.5 |
-| B21 | LTHUB Tunnel — обход блокировки Vercel (TUN-01…TUN-08) | in_progress | 2 |
+| B21 | LTHUB Tunnel — обход блокировки Vercel (TUN-01…TUN-08) | in_progress | 1.5 |
 | B22 | Post-Review Cleanup (T01…T07) | completed | 1 |
 | B23 | Repo History Reader — читалка истории репозиториев (RH-01…RH-04; RH-TEST открыт) | in_progress | 1.5 |
 | B24 | Personal AI Key — личный API-ключ нейросети (AIKEY-01…AIKEY-05; AIKEY-TEST открыт) | in_progress | 1 |
 | B25 | Google OAuth — вход/регистрация через Google (GOOG-01…GOOG-03; GOOG-TEST открыт) | in_progress | 1 |
+| B26 | GD Search Bot Integration — API топ-50 + текст для Telegram (GDSEARCH-01…02; GDSEARCH-BOT открыт) | in_progress | 0.5 |
 | — | **Итого** | | **100** |
 
 **Канонический прогресс проекта: 77.5 / 100 (77.5%).**
 
-Остальные `22.5` веса — блоки `in_progress`: код в них реализован, но открыты manual-тестирование, полировка или отдельные пункты (UN-TEST, AI-TEST, MOM-TEST, BGT-TEST, TUN-08, Code Explainer 90/100, VK Mini App, RH-TEST, GOOG-TEST). Модуль «Редактор Python» (Phase 10) удалён из проекта и в расчёт не входит.
+Остальные `22.5` веса — блоки `in_progress`: код в них реализован, но открыты manual-тестирование, полировка или отдельные пункты (UN-TEST, AI-TEST, MOM-TEST, BGT-TEST, TUN-08, Code Explainer 90/100, VK Mini App, RH-TEST, GOOG-TEST, GDSEARCH-BOT). Модуль «Редактор Python» (Phase 10) удалён из проекта и в расчёт не входит.
 
 > Ребаланс 2026-11-16: под новый блок B23 (вес `1.5`) уменьшены веса `in_progress`-блоков B12 (`1.5→1`), B16 (`3.5→3`), B21 (`3.5→3`); сумма осталась `100`, канонический прогресс не изменился.
 >
 > Ребаланс 2026-11-17: под новый блок B24 (вес `1`) уменьшены веса `in_progress`-блоков B11 (`6→5.5`), B21 (`3→2.5`); сумма осталась `100`, канонический прогресс не изменился.
 >
 > Ребаланс 2026-11-18: под новый блок B25 (вес `1`) уменьшены веса `in_progress`-блоков B11 (`5.5→5`), B21 (`2.5→2`); сумма осталась `100`, канонический прогресс не изменился.
+>
+> Ребаланс 2026-11-29: под новый блок B26 (вес `0.5`) уменьшен вес `in_progress`-блока B21 (`2→1.5`); сумма осталась `100`, канонический прогресс не изменился. B26: GDSEARCH-01 (API) и GDSEARCH-02 (текст/Telegram-разбиение/кеш/лимиты) завершены, GDSEARCH-BOT (сторона `@GD_SearchBot`) открыт.
 
 ---
 

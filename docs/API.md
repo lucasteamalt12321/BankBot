@@ -145,6 +145,58 @@ history = service.get_user_transactions(user_id, limit)
 
 ---
 
+## External Integration APIs
+
+### GD Search Bot — top levels
+
+```http
+GET /api/integrations/gd-search/top
+```
+
+Публичный endpoint для вывода топа уровней LucasTeam в Telegram-боте. Авторизация
+и API-ключ не требуются. Всегда возвращает не более 50 уровней.
+
+Ответ `200 OK`:
+
+```json
+{
+  "ok": true,
+  "source": "LTHub",
+  "limit": 50,
+  "count": 50,
+  "generated_at": "2026-11-29T12:00:00+00:00",
+  "cache_ttl_seconds": 300,
+  "leaderboard_url": "https://lthub.vercel.app/gd",
+  "items": [
+    {
+      "rank": 1,
+      "id": 4,
+      "name": "Supersonic",
+      "difficulty": "Extreme Demon",
+      "difficulty_key": "extreme_demon",
+      "completions": 2,
+      "completers": ["LucasTeam", "ShadowRaven"],
+      "url": "https://lthub.vercel.app/gd/level/4"
+    }
+  ],
+  "text": "Топ уровней LucasTeam\n\n1. Supersonic — ...",
+  "messages": ["Топ уровней LucasTeam\n\n1. Supersonic — ..."]
+}
+```
+
+Для отправки текста в Telegram использовать `messages`: массив уже разбит по
+4096 символов. `text` содержит полный текст и может быть длиннее лимита Telegram.
+
+Ошибки:
+
+- `429` — `{"ok": false, "error": "rate_limited", ...}`, лимит 60 запросов в минуту на IP;
+- `503` — `{"ok": false, "error": "unavailable", ...}`, топ временно недоступен.
+
+Кеш ответа — 5 минут. HTTP-заголовки: `Cache-Control: public, max-age=60, s-maxage=300`,
+`X-Integration-Name: GD-Search`.
+
+---
+
 ## Database Models
 
 ### User

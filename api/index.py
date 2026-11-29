@@ -32,7 +32,7 @@ from api import universe_runtime as universe
 from src.webhook_secret import resolve_webhook_secret
 
 # Единые тексты ошибок ИИ + подсказка «добавьте свой ключ» (см. core/ai_errors.py)
-from core.ai_errors import ai_error, ai_error_payload, ai_key_hint
+from core.ai_errors import ai_error, ai_error_payload, ai_key_hint, site_url
 
 
 def _build_tag():
@@ -7124,7 +7124,7 @@ def get_gd_level(level_id: int) -> dict | None:
         return None
 
 
-def get_gd_leaderboard(limit: int = 20) -> list[dict]:
+def get_gd_leaderboard(limit: int = 20, *, raise_on_error: bool = False) -> list[dict]:
     try:
         with get_db_engine().connect() as conn:
             rows = (
@@ -7171,6 +7171,8 @@ def get_gd_leaderboard(limit: int = 20) -> list[dict]:
             return out
     except Exception as exc:
         print(f"get_gd_leaderboard error: {exc}")
+        if raise_on_error:
+            raise
         return []
 
 
@@ -11781,6 +11783,146 @@ def api_gd_leaderboard():
         except Exception as exc:
             print(f"GD leaderboard difficulty enrich error: {exc}")
     return jsonify(levels)
+
+
+_GD_SEARCH_TOP_LIMIT = 50
+_GD_SEARCH_TOP_TTL = 300
+_GD_SEARCH_TOP_CACHE: tuple[float, dict] | None = None
+_GD_SEARCH_TOP_CACHE_LOCK = threading.Lock()
+_GD_SEARCH_TELEGRAM_LIMIT = 4096
+
+
+def _gd_search_clean_text(value, fallback="Unknown") -> str:
+    text_value = re.sub(r"\s+", " ", str(value or "")).strip()
+    return text_value or fallback
+
+
+def _gd_search_completers(value) -> list[str]:
+    if isinstance(value, (list, tuple)):
+        raw_names = value
+    else:
+        raw_names = str(value or "").strip("{}").split(",")
+    names = []
+    seen = set()
+    for raw_name in raw_names:
+        name = _gd_search_clean_text(raw_name, "")
+        if name and name.casefold() not in seen:
+            names.append(name)
+            seen.add(name.casefold())
+    return names
+
+
+def _gd_search_split_message(text_value: str) -> list[str]:
+    if len(text_value) <= _GD_SEARCH_TELEGRAM_LIMIT:
+        return [text_value]
+    chunks = []
+    current = ""
+    for line in text_value.splitlines():
+        if current and len(current) + len(line) + 1 > _GD_SEARCH_TELEGRAM_LIMIT:
+            chunks.append(current)
+            current = ""
+        if len(line) > _GD_SEARCH_TELEGRAM_LIMIT:
+            if current:
+                chunks.append(current)
+                current = ""
+            chunks.extend(
+                line[i : i + _GD_SEARCH_TELEGRAM_LIMIT]
+                for i in range(0, len(line), _GD_SEARCH_TELEGRAM_LIMIT)
+            )
+        else:
+            current = f"{current}\n{line}" if current else line
+    if current:
+        chunks.append(current)
+    return chunks
+
+
+def _gd_search_top_payload() -> dict:
+    global _GD_SEARCH_TOP_CACHE
+    now = time.time()
+    with _GD_SEARCH_TOP_CACHE_LOCK:
+        if _GD_SEARCH_TOP_CACHE and _GD_SEARCH_TOP_CACHE[0] > now:
+            return _GD_SEARCH_TOP_CACHE[1]
+        levels = get_gd_leaderboard(_GD_SEARCH_TOP_LIMIT, raise_on_error=True)
+        base_url = site_url()
+        items = []
+        lines = ["Топ уровней LucasTeam", ""]
+        for rank, level in enumerate(levels, start=1):
+            level_id = int(level.get("id") or 0)
+            name = _gd_search_clean_text(level.get("name"), "Без названия")
+            difficulty_key = _gd_norm_difficulty(
+                level.get("difficulty_key") or level.get("difficulty"),
+                level.get("position") or 0,
+            )
+            difficulty = GD_DIFFICULTY_LABELS.get(difficulty_key, "Unknown")
+            completions = max(0, int(level.get("completions") or 0))
+            completers = _gd_search_completers(level.get("completers"))
+            item = {
+                "rank": rank,
+                "id": level_id,
+                "name": name,
+                "difficulty": difficulty,
+                "difficulty_key": difficulty_key,
+                "completions": completions,
+                "completers": completers,
+                "url": f"{base_url}/gd/level/{level_id}",
+            }
+            items.append(item)
+            completers_text = ", ".join(completers) or "—"
+            lines.append(
+                f"{rank}. {name} — {difficulty} — ✅ {completions} — 👤 {completers_text}"
+            )
+        if not items:
+            lines.append("Топ пока пуст.")
+        lines.extend(["", f"Полный топ: {base_url}/gd"])
+        text_value = "\n".join(lines)
+        payload = {
+            "ok": True,
+            "source": "LTHub",
+            "limit": _GD_SEARCH_TOP_LIMIT,
+            "count": len(items),
+            "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "cache_ttl_seconds": _GD_SEARCH_TOP_TTL,
+            "leaderboard_url": f"{base_url}/gd",
+            "items": items,
+            "text": text_value,
+            "messages": _gd_search_split_message(text_value),
+        }
+        _GD_SEARCH_TOP_CACHE = (time.time() + _GD_SEARCH_TOP_TTL, payload)
+        return payload
+
+
+@app.route("/api/integrations/gd-search/top")
+def api_gd_search_top():
+    client_ip = request.remote_addr or "unknown"
+    if _check_db_rate(f"gd_search_top:{client_ip}", max_requests=60, window=60):
+        response = jsonify(
+            {
+                "ok": False,
+                "error": "rate_limited",
+                "message": "Слишком много запросов. Попробуйте позже.",
+                "retry_after_seconds": 60,
+            }
+        )
+        response.status_code = 429
+        response.headers["Retry-After"] = "60"
+        return response
+    try:
+        response = jsonify(_gd_search_top_payload())
+    except Exception as exc:
+        log_error("GD_SEARCH", "error", f"top API error: {exc}")
+        return (
+            jsonify(
+                {
+                    "ok": False,
+                    "error": "unavailable",
+                    "message": "Топ временно недоступен. Попробуйте позже.",
+                }
+            ),
+            503,
+        )
+    response.headers["Cache-Control"] = "public, max-age=60, s-maxage=300"
+    response.headers["X-Integration-Name"] = "GD-Search"
+    return response
 
 
 @app.route("/api/gd/level/<int:level_id>/completions")
